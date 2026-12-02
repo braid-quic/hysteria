@@ -57,7 +57,7 @@
 
 ## Braid-QUIC Encrypted 1-RTT Adaptive FEC & BBRv3（本分支新增特性）
 
-本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密全自适应滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR，ACK-Gap 实时丢包估测 + 单侧 1.0σ 置信上界）与对齐 **IETF BBRv3** 的 FEC 感知拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
+本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密全自适应滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与对齐 **IETF BBRv3** 的 FEC 感知拥塞控制，专门面向高丢包、阵发突发与高延迟链路提升 TCP/UDP 转发吞吐并压低 P99 尾延迟。核心自适应机制会自动区分四类丢包：**线路随机丢包**（全额补偿）、**路由器有限队列拥塞**（向上按 `w_rand²` 权重抑制拥塞丢包对随机丢包估计的影响，同时保留既有随机丢包基线而不关停 FEC；0% 无损队列下自动恢复 3 包快重传）、**运营商 0 ms 队列令牌桶限速器**（通过发包与送达斜率自动识别、钳制带宽、暂停向上加冗余并切换 `1.10×` 温和试探），以及**阵发突发丢包**（通过零分配超额突发方差 `burstExcess` 与单侧 `0.5σ` 置信上界预留抗突发余量，在无损与均匀随机链路上零多余膨胀）。
 
 ### 设计要点
 - **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC()` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
