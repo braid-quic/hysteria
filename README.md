@@ -55,14 +55,14 @@
 
 ---
 
-## Braid-QUIC Encrypted 1-RTT FEC & BBRv2（本分支新增特性）
+## Braid-QUIC Encrypted 1-RTT Adaptive FEC & BBRv3（本分支新增特性）
 
-本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与 FEC 感知 **BBRv2** 拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
+本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密全自适应滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR，ACK-Gap 实时丢包估测 + 单侧 1.0σ 置信上界）与对齐 **IETF BBRv3** 的 FEC 感知拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
 
 ### 设计要点
-- **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
+- **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC()` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
 - **完全向后兼容原版 Hysteria 2**：仅当客户端与服务端同时开启 `quic.fec: true` 时激活；与原版节点互通时自动回退为标准 Hysteria 2 行为，不发送任何 FEC 帧或额外认证头。
-- **不与 Brutal 叠加**：当 Braid FEC 协商生效后，双方自动使用 Braid 内置的 `BBRv2(fecMode=true)`，跳过 Brutal 的丢包倍增速率补偿；未启用 FEC 时仍按原有 `bandwidth` / `congestion` 配置工作。
+- **不与 Brutal 叠加**：当 Braid FEC 协商生效后，双方自动使用 Braid 内置的 BBRv3（`fecMode=true`），跳过 Brutal 的丢包倍增速率补偿；未启用 FEC 时仍按原有 `bandwidth` / `congestion` 配置工作。
 - **UDP 分片自动适配**：Hysteria 2 原有 UDP 分片逻辑自动遵循 FEC 预留的 `24 B` 载荷余量，大 UDP 包在高丢包下同样享有 FEC 恢复。
 
 ### 配置示例
@@ -70,7 +70,7 @@
 **服务端（`server.yaml`）：**
 ```yaml
 quic:
-  fec: true  # 启用 1-RTT 加密自适应 FEC（冗余率始终根据物理丢包率与排队延迟自动调节）
+  fec: true  # 启用 1-RTT 加密全自适应 FEC（冗余率始终根据物理丢包率与排队延迟自动调节）
 ```
 
 **客户端（`client.yaml`）：**
@@ -79,7 +79,7 @@ quic:
   fec: true  # 与默认开启的 ChromeParrot 完全兼容
 ```
 
-若仅想使用内置 BBRv2 而不开启 FEC，可在服务端或客户端配置：
+若仅想使用内置 BBRv3 而不开启 FEC，可在服务端或客户端配置：
 ```yaml
 congestion:
   type: braid
