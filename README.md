@@ -55,6 +55,54 @@
 
 ---
 
+## Braid-QUIC Encrypted 1-RTT FEC & BBRv2（本分支新增特性）
+
+本分支（`braid-fec`）集成了 **Braid-QUIC** 的 QUIC 1-RTT 加密滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与 FEC 感知 **BBRv2** 拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
+
+### 设计要点
+- **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
+- **完全向后兼容原版 Hysteria 2**：仅当客户端与服务端同时开启 `quic.fec: true` 时激活；与原版节点互通时自动回退为标准 Hysteria 2 行为，不发送任何 FEC 帧或额外认证头。
+- **不与 Brutal 叠加**：当 Braid FEC 协商生效后，双方自动使用 Braid 内置的 `BBRv2(fecMode=true)`，跳过 Brutal 的丢包倍增速率补偿；未启用 FEC 时仍按原有 `bandwidth` / `congestion` 配置工作。
+- **UDP 分片自动适配**：Hysteria 2 原有 UDP 分片逻辑自动遵循 FEC 预留的 `24 B` 载荷余量，大 UDP 包在高丢包下同样享有 FEC 恢复。
+
+### 配置示例
+
+**服务端（`server.yaml`）：**
+```yaml
+quic:
+  fec: true
+  fecRedundancy: 0   # 0 = 自适应冗余（根据物理丢包率与排队延迟动态调节）；也可填固定比例，如 0.25
+```
+
+**客户端（`client.yaml`）：**
+```yaml
+quic:
+  fec: true
+  fecRedundancy: 0   # 与默认开启的 ChromeParrot 完全兼容
+```
+
+若仅想使用内置 BBRv2 而不开启 FEC，可在服务端或客户端配置：
+```yaml
+congestion:
+  type: braid
+```
+
+客户端连接成功日志中会输出 `fec: true/false` 以确认是否成功协商启用。
+
+### 编译与测试
+
+```bash
+# 运行核心集成测试（含 15% 双向丢包下 ChromeParrot + TCP/UDP FEC 恢复与向后兼容测试）
+cd core && go test -v -race ./internal/integration_tests -run "TestClientServerBraidFEC|TestClientServerCongestionBraid"
+
+# 使用 hyperbole.py 交叉编译 release 二进制（产物位于 build/）
+HY_APP_VERSION="v2.14.0-braid" \
+HY_APP_PLATFORMS="linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64" \
+python3 hyperbole.py build -r
+```
+
+---
+
 **If you find Hysteria useful, consider giving it a ⭐️!**
 
 <a href="https://www.star-history.com/?repos=apernet%2Fhysteria&type=date&legend=top-left">
