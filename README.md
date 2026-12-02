@@ -57,7 +57,7 @@
 
 ## Braid-QUIC Encrypted 1-RTT FEC & BBRv2（本分支新增特性）
 
-本分支（`braid-fec`）集成了 **Braid-QUIC** 的 QUIC 1-RTT 加密滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与 FEC 感知 **BBRv2** 拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
+本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与 FEC 感知 **BBRv2** 拥塞控制，专门面向高丢包、高延迟链路提升 TCP 与 UDP 转发吞吐并压低 P99 尾延迟。
 
 ### 设计要点
 - **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
