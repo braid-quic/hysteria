@@ -6,7 +6,7 @@ require (
 	github.com/apernet/quic-go v0.65.1-0.20261109005002-2895f039137a
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/goleak v1.3.0
-	golang.org/x/exp v0.0.0-20240506185415-9bf2ced13842
+	golang.org/x/exp v0.0.0-20250711185948-6ae5c78190dc
 	golang.org/x/time v0.15.0
 )
 
@@ -22,3 +22,5 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.40.0 // indirect
 )
+
+replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261202051508-af4159085c85

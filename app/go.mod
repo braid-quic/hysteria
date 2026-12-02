@@ -101,3 +101,5 @@ require (
 replace github.com/apernet/hysteria/core/v2 => ../core
 
 replace github.com/apernet/hysteria/extras/v2 => ../extras
+
+replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261202051508-af4159085c85
