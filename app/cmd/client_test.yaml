@@ -49,6 +49,8 @@ quic:
   keepAlivePeriod: 4s
   disablePathMTUDiscovery: true
   disableChromeParrot: true
+  fec: true
+  fecRedundancy: 0.25
   sockopts:
     bindInterface: eth0
     fwmark: 1234

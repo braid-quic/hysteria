@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"sync/atomic"
@@ -80,6 +81,10 @@ func (c *Config) fill() error {
 		return errors.ConfigError{Field: "QUICConfig.MaxIncomingStreams", Reason: "must be at least 8"}
 	}
 	c.QUICConfig.DisablePathMTUDiscovery = c.QUICConfig.DisablePathMTUDiscovery || pmtud.DisablePathMTUDiscovery
+	if math.IsNaN(c.QUICConfig.FECRedundancy) || math.IsInf(c.QUICConfig.FECRedundancy, 0) ||
+		c.QUICConfig.FECRedundancy < 0 || c.QUICConfig.FECRedundancy > 2048 {
+		return errors.ConfigError{Field: "QUICConfig.FECRedundancy", Reason: "must be finite and between 0 and 2048"}
+	}
 	var err error
 	c.CongestionConfig.Type, err = congestion.NormalizeType(c.CongestionConfig.Type)
 	if err != nil {
@@ -134,6 +139,8 @@ type QUICConfig struct {
 	DisablePathMTUDiscovery        bool // The server may still override this to true on unsupported platforms.
 	DisableGSO                     bool
 	DisableStatelessReset          bool
+	EnableFEC                      bool
+	FECRedundancy                  float64
 }
 
 type CongestionConfig struct {

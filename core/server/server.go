@@ -63,6 +63,10 @@ func NewServer(config *Config) (Server, error) {
 		MaxDatagramFrameSize:           protocol.MaxDatagramFrameSize,
 		AssumePeerMaxDatagramFrameSize: protocol.MaxDatagramFrameSize,
 		DisablePathManager:             true,
+		EnableFEC:                      config.QUICConfig.EnableFEC,
+		OmitFECTransportParam:          true,
+		FECRedundancy:                  config.QUICConfig.FECRedundancy,
+		EnableBBRv2:                    config.QUICConfig.EnableFEC || config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{
 		Conn:       config.Conn,
@@ -145,6 +149,7 @@ type h3sHandler struct {
 	conn   *quic.Conn
 
 	authenticated bool
+	fecEnabled    bool
 	authMutex     sync.Mutex
 	authID        string
 	connID        uint32 // a random id for dump streams
@@ -169,7 +174,8 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			protocol.AuthResponseToHeader(w.Header(), protocol.AuthResponse{
 				UDPEnabled: !h.config.DisableUDP,
 				Rx:         h.config.BandwidthConfig.MaxRx,
-				RxAuto:     h.config.IgnoreClientBandwidth,
+				RxAuto:     h.config.IgnoreClientBandwidth || h.fecEnabled,
+				FEC:        h.fecEnabled,
 			})
 			w.WriteHeader(protocol.StatusAuthOK)
 			return
@@ -181,7 +187,16 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// Set authenticated flag
 			h.authenticated = true
 			h.authID = id
-			if h.config.IgnoreClientBandwidth {
+			if authReq.FEC && h.config.QUICConfig.EnableFEC {
+				if err := h.conn.ActivateFEC(h.config.QUICConfig.FECRedundancy); err == nil {
+					h.fecEnabled = true
+				}
+			}
+			if h.fecEnabled {
+				// ActivateFEC already enabled FEC-aware BBRv2; do not stack Brutal or
+				// overwrite it with BBRv1/Reno.
+				actualTx = 0
+			} else if h.config.IgnoreClientBandwidth {
 				// Ignore client bandwidth and use the configured congestion controller.
 				congestion.UseConfigured(h.conn, h.config.CongestionConfig.Type, h.config.CongestionConfig.BBRProfile)
 				actualTx = 0
@@ -203,7 +218,8 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			protocol.AuthResponseToHeader(w.Header(), protocol.AuthResponse{
 				UDPEnabled: !h.config.DisableUDP,
 				Rx:         h.config.BandwidthConfig.MaxRx,
-				RxAuto:     h.config.IgnoreClientBandwidth,
+				RxAuto:     h.config.IgnoreClientBandwidth || h.fecEnabled,
+				FEC:        h.fecEnabled,
 			})
 			w.WriteHeader(protocol.StatusAuthOK)
 			// Call event logger

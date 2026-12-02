@@ -95,6 +95,8 @@ func TestServerConfig(t *testing.T) {
 			MaxIncomingStreams:          256,
 			DisablePathMTUDiscovery:     true,
 			DisableStatelessReset:       true,
+			FEC:                         true,
+			FECRedundancy:               0.25,
 		},
 		Mimic: mimicConfig{
 			Enabled:   true,

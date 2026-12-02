@@ -170,6 +170,8 @@ type clientConfigQUIC struct {
 	KeepAlivePeriod             time.Duration            `mapstructure:"keepAlivePeriod"`
 	DisablePathMTUDiscovery     bool                     `mapstructure:"disablePathMTUDiscovery"`
 	DisableChromeParrot         bool                     `mapstructure:"disableChromeParrot"`
+	FEC                         bool                     `mapstructure:"fec"`
+	FECRedundancy               float64                  `mapstructure:"fecRedundancy"`
 	Sockopts                    clientConfigQUICSockopts `mapstructure:"sockopts"`
 }
 
@@ -467,6 +469,8 @@ func (c *clientConfig) fillQUICConfig(hyConfig *client.Config) error {
 		KeepAlivePeriod:                c.QUIC.KeepAlivePeriod,
 		DisablePathMTUDiscovery:        c.QUIC.DisablePathMTUDiscovery,
 		DisableChromeParrot:            c.QUIC.DisableChromeParrot,
+		EnableFEC:                      c.QUIC.FEC,
+		FECRedundancy:                  c.QUIC.FECRedundancy,
 		// Mimic rewrites packets after they leave the socket, which corrupts
 		// every segment but the first of a GSO batch.
 		DisableGSO: c.Mimic.Enabled,
@@ -1347,6 +1351,7 @@ func connectLog(info *client.HandshakeInfo, count int) {
 		zap.Bool("udpEnabled", info.UDPEnabled),
 		zap.Uint64("tx", info.Tx),
 		zap.Bool("ech", info.ECHAccepted),
+		zap.Bool("fec", info.FECEnabled),
 		zap.Int("count", count))
 }
 

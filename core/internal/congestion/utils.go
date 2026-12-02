@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	TypeBBR  = "bbr"
-	TypeReno = "reno"
+	TypeBBR   = "bbr"
+	TypeReno  = "reno"
+	TypeBraid = "braid"
 )
 
 func NormalizeType(congestionType string) (string, error) {
@@ -21,6 +22,8 @@ func NormalizeType(congestionType string) (string, error) {
 		return TypeBBR, nil
 	case TypeReno:
 		return TypeReno, nil
+	case TypeBraid:
+		return TypeBraid, nil
 	default:
 		return "", fmt.Errorf("unsupported congestion type %q", congestionType)
 	}
@@ -62,10 +65,16 @@ func UseBrutal(conn *quic.Conn, tx uint64, disableLossCompensation bool) {
 	conn.SetCongestionControl(brutal.NewBrutalSender(tx, disableLossCompensation))
 }
 
+func UseBBRv2(conn *quic.Conn, fecMode bool) {
+	conn.UseBBRv2(fecMode)
+}
+
 func UseConfigured(conn *quic.Conn, congestionType, bbrProfile string) {
 	switch congestionType {
 	case TypeReno:
 		return
+	case TypeBraid:
+		UseBBRv2(conn, false)
 	default:
 		UseBBR(conn, bbr.Profile(bbrProfile))
 	}

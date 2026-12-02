@@ -37,9 +37,10 @@ type HyUDPConn interface {
 
 type HandshakeInfo struct {
 	UDPEnabled  bool
-	Tx          uint64 // 0 if using BBR
+	Tx          uint64 // 0 if using BBR / Braid
 	ServerAddr  net.Addr
 	ECHAccepted bool
+	FECEnabled  bool
 }
 
 func NewClient(config *Config) (Client, *HandshakeInfo, error) {
@@ -93,6 +94,10 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 		OmitMaxDatagramFrameSize:       true,
 		DisablePathManager:             true,
 		ChromeParrot:                   !c.config.QUICConfig.DisableChromeParrot,
+		EnableFEC:                      c.config.QUICConfig.EnableFEC,
+		OmitFECTransportParam:          true,
+		FECRedundancy:                  c.config.QUICConfig.FECRedundancy,
+		EnableBBRv2:                    c.config.QUICConfig.EnableFEC || c.config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{Conn: pktConn, DisableGSO: c.config.QUICConfig.DisableGSO}
 	if !c.config.QUICConfig.DisableChromeParrot {
@@ -128,6 +133,7 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 	protocol.AuthRequestToHeader(req.Header, protocol.AuthRequest{
 		Auth: c.config.Auth,
 		Rx:   c.config.BandwidthConfig.MaxRx,
+		FEC:  c.config.QUICConfig.EnableFEC,
 	})
 	resp, err := rt.RoundTrip(req)
 	if err != nil {
@@ -147,7 +153,17 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 	// Auth OK
 	authResp := protocol.AuthResponseFromHeader(resp.Header)
 	var actualTx uint64
-	if authResp.RxAuto {
+	var fecEnabled bool
+	if authResp.FEC && c.config.QUICConfig.EnableFEC {
+		if err := conn.ActivateFEC(c.config.QUICConfig.FECRedundancy); err != nil {
+			_ = resp.Body.Close()
+			_ = conn.CloseWithError(closeErrCodeProtocolError, "")
+			_ = tr.Close()
+			_ = pktConn.Close()
+			return nil, coreErrs.ConnectError{Err: err}
+		}
+		fecEnabled = true
+	} else if authResp.RxAuto {
 		// Server asks client to use bandwidth detection,
 		// ignore local bandwidth config and use the configured congestion controller.
 		congestion.UseConfigured(conn, c.config.CongestionConfig.Type, c.config.CongestionConfig.BBRProfile)
@@ -178,7 +194,13 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 		Tx:          actualTx,
 		ServerAddr:  c.config.ServerAddr,
 		ECHAccepted: conn.ConnectionState().TLS.ECHAccepted,
+		FECEnabled:  fecEnabled,
 	}, nil
+}
+
+// QUICStats returns live QUIC & Braid-QUIC FEC connection statistics.
+func (c *clientImpl) QUICStats() quic.ConnectionStats {
+	return c.conn.ConnectionStats()
 }
 
 // openStream wraps the stream with QStream, which handles Close() properly
