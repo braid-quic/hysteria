@@ -171,7 +171,6 @@ type clientConfigQUIC struct {
 	DisablePathMTUDiscovery     bool                     `mapstructure:"disablePathMTUDiscovery"`
 	DisableChromeParrot         bool                     `mapstructure:"disableChromeParrot"`
 	FEC                         bool                     `mapstructure:"fec"`
-	FECRedundancy               float64                  `mapstructure:"fecRedundancy"`
 	Sockopts                    clientConfigQUICSockopts `mapstructure:"sockopts"`
 }
 
@@ -470,7 +469,6 @@ func (c *clientConfig) fillQUICConfig(hyConfig *client.Config) error {
 		DisablePathMTUDiscovery:        c.QUIC.DisablePathMTUDiscovery,
 		DisableChromeParrot:            c.QUIC.DisableChromeParrot,
 		EnableFEC:                      c.QUIC.FEC,
-		FECRedundancy:                  c.QUIC.FECRedundancy,
 		// Mimic rewrites packets after they leave the socket, which corrupts
 		// every segment but the first of a GSO batch.
 		DisableGSO: c.Mimic.Enabled,

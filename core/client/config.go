@@ -3,7 +3,6 @@ package client
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"math"
 	"net"
 	"time"
 
@@ -75,10 +74,6 @@ func (c *Config) verifyAndFill() error {
 		return errors.ConfigError{Field: "QUICConfig.KeepAlivePeriod", Reason: "must be between 2s and 60s"}
 	}
 	c.QUICConfig.DisablePathMTUDiscovery = c.QUICConfig.DisablePathMTUDiscovery || pmtud.DisablePathMTUDiscovery
-	if math.IsNaN(c.QUICConfig.FECRedundancy) || math.IsInf(c.QUICConfig.FECRedundancy, 0) ||
-		c.QUICConfig.FECRedundancy < 0 || c.QUICConfig.FECRedundancy > 2048 {
-		return errors.ConfigError{Field: "QUICConfig.FECRedundancy", Reason: "must be finite and between 0 and 2048"}
-	}
 	var err error
 	c.CongestionConfig.Type, err = congestion.NormalizeType(c.CongestionConfig.Type)
 	if err != nil {
@@ -127,7 +122,6 @@ type QUICConfig struct {
 	DisableGSO                     bool
 	DisableChromeParrot            bool // Chrome QUIC fingerprint parroting is on by default.
 	EnableFEC                      bool
-	FECRedundancy                  float64
 }
 
 type CongestionConfig struct {

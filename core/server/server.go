@@ -65,7 +65,6 @@ func NewServer(config *Config) (Server, error) {
 		DisablePathManager:             true,
 		EnableFEC:                      config.QUICConfig.EnableFEC,
 		OmitFECTransportParam:          true,
-		FECRedundancy:                  config.QUICConfig.FECRedundancy,
 		EnableBBRv2:                    config.QUICConfig.EnableFEC || config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{
@@ -188,7 +187,7 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.authenticated = true
 			h.authID = id
 			if authReq.FEC && h.config.QUICConfig.EnableFEC {
-				if err := h.conn.ActivateFEC(h.config.QUICConfig.FECRedundancy); err == nil {
+				if err := h.conn.ActivateFEC(); err == nil {
 					h.fecEnabled = true
 				}
 			}

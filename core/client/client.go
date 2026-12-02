@@ -96,7 +96,6 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 		ChromeParrot:                   !c.config.QUICConfig.DisableChromeParrot,
 		EnableFEC:                      c.config.QUICConfig.EnableFEC,
 		OmitFECTransportParam:          true,
-		FECRedundancy:                  c.config.QUICConfig.FECRedundancy,
 		EnableBBRv2:                    c.config.QUICConfig.EnableFEC || c.config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{Conn: pktConn, DisableGSO: c.config.QUICConfig.DisableGSO}
@@ -155,7 +154,7 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 	var actualTx uint64
 	var fecEnabled bool
 	if authResp.FEC && c.config.QUICConfig.EnableFEC {
-		if err := conn.ActivateFEC(c.config.QUICConfig.FECRedundancy); err != nil {
+		if err := conn.ActivateFEC(); err != nil {
 			_ = resp.Body.Close()
 			_ = conn.CloseWithError(closeErrCodeProtocolError, "")
 			_ = tr.Close()

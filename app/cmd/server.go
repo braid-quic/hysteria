@@ -177,7 +177,6 @@ type serverConfigQUIC struct {
 	DisablePathMTUDiscovery     bool          `mapstructure:"disablePathMTUDiscovery"`
 	DisableStatelessReset       bool          `mapstructure:"disableStatelessReset"`
 	FEC                         bool          `mapstructure:"fec"`
-	FECRedundancy               float64       `mapstructure:"fecRedundancy"`
 }
 
 type serverConfigBandwidth struct {
@@ -1216,7 +1215,6 @@ func (c *serverConfig) fillQUICConfig(hyConfig *server.Config) error {
 		DisablePathMTUDiscovery:        c.QUIC.DisablePathMTUDiscovery,
 		DisableStatelessReset:          c.QUIC.DisableStatelessReset,
 		EnableFEC:                      c.QUIC.FEC,
-		FECRedundancy:                  c.QUIC.FECRedundancy,
 		// See the client side: Mimic and GSO are mutually exclusive.
 		DisableGSO: c.Mimic.Enabled,
 	}

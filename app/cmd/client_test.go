@@ -74,7 +74,6 @@ func TestClientConfig(t *testing.T) {
 			DisablePathMTUDiscovery:     true,
 			DisableChromeParrot:         true,
 			FEC:                         true,
-			FECRedundancy:               0.25,
 			Sockopts: clientConfigQUICSockopts{
 				BindInterface:       stringRef("eth0"),
 				FirewallMark:        uint32Ref(1234),

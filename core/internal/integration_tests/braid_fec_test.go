@@ -87,8 +87,7 @@ func TestClientServerBraidFEC_LossyTCPAndUDP(t *testing.T) {
 				Conn:          srvConn,
 				Authenticator: auth,
 				QUICConfig: server.QUICConfig{
-					EnableFEC:     true,
-					FECRedundancy: 0.35,
+					EnableFEC: true,
 				},
 				// Even if BandwidthConfig is set, negotiated Braid FEC must not stack Brutal.
 				BandwidthConfig: server.BandwidthConfig{
@@ -121,7 +120,6 @@ func TestClientServerBraidFEC_LossyTCPAndUDP(t *testing.T) {
 				QUICConfig: client.QUICConfig{
 					DisableChromeParrot: tc.disableChromeParrot,
 					EnableFEC:           true,
-					FECRedundancy:       0.35,
 				},
 				BandwidthConfig: client.BandwidthConfig{
 					MaxTx: 10 * 1024 * 1024,

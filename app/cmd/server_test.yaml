@@ -65,7 +65,6 @@ quic:
   disablePathMTUDiscovery: true
   disableStatelessReset: true
   fec: true
-  fecRedundancy: 0.25
 
 mimic:
   enabled: true

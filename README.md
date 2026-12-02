@@ -70,15 +70,13 @@
 **服务端（`server.yaml`）：**
 ```yaml
 quic:
-  fec: true
-  fecRedundancy: 0   # 0 = 自适应冗余（根据物理丢包率与排队延迟动态调节）；也可填固定比例，如 0.25
+  fec: true  # 启用 1-RTT 加密自适应 FEC（冗余率始终根据物理丢包率与排队延迟自动调节）
 ```
 
 **客户端（`client.yaml`）：**
 ```yaml
 quic:
-  fec: true
-  fecRedundancy: 0   # 与默认开启的 ChromeParrot 完全兼容
+  fec: true  # 与默认开启的 ChromeParrot 完全兼容
 ```
 
 若仅想使用内置 BBRv2 而不开启 FEC，可在服务端或客户端配置：
