@@ -65,7 +65,7 @@ func NewServer(config *Config) (Server, error) {
 		DisablePathManager:             true,
 		EnableFEC:                      config.QUICConfig.EnableFEC,
 		OmitFECTransportParam:          true,
-		EnableBBRv2:                    config.QUICConfig.EnableFEC || config.CongestionConfig.Type == congestion.TypeBraid,
+		EnableBBRv3:                    config.QUICConfig.EnableFEC || config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{
 		Conn:       config.Conn,
@@ -192,7 +192,7 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if h.fecEnabled {
-				// ActivateFEC already enabled FEC-aware BBRv2; do not stack Brutal or
+				// ActivateFEC already enabled FEC-aware BBRv3; do not stack Brutal or
 				// overwrite it with BBRv1/Reno.
 				actualTx = 0
 			} else if h.config.IgnoreClientBandwidth {

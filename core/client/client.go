@@ -96,7 +96,7 @@ func (c *clientImpl) connect() (*HandshakeInfo, error) {
 		ChromeParrot:                   !c.config.QUICConfig.DisableChromeParrot,
 		EnableFEC:                      c.config.QUICConfig.EnableFEC,
 		OmitFECTransportParam:          true,
-		EnableBBRv2:                    c.config.QUICConfig.EnableFEC || c.config.CongestionConfig.Type == congestion.TypeBraid,
+		EnableBBRv3:                    c.config.QUICConfig.EnableFEC || c.config.CongestionConfig.Type == congestion.TypeBraid,
 	}
 	tr := &quic.Transport{Conn: pktConn, DisableGSO: c.config.QUICConfig.DisableGSO}
 	if !c.config.QUICConfig.DisableChromeParrot {

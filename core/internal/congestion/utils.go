@@ -65,8 +65,8 @@ func UseBrutal(conn *quic.Conn, tx uint64, disableLossCompensation bool) {
 	conn.SetCongestionControl(brutal.NewBrutalSender(tx, disableLossCompensation))
 }
 
-func UseBBRv2(conn *quic.Conn, fecMode bool) {
-	conn.UseBBRv2(fecMode)
+func UseBBRv3(conn *quic.Conn, fecMode bool) {
+	conn.UseBBRv3(fecMode)
 }
 
 func UseConfigured(conn *quic.Conn, congestionType, bbrProfile string) {
@@ -74,7 +74,7 @@ func UseConfigured(conn *quic.Conn, congestionType, bbrProfile string) {
 	case TypeReno:
 		return
 	case TypeBraid:
-		UseBBRv2(conn, false)
+		UseBBRv3(conn, false)
 	default:
 		UseBBR(conn, bbr.Profile(bbrProfile))
 	}

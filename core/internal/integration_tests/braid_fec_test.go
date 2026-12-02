@@ -294,7 +294,7 @@ func TestClientServerCongestionBraid(t *testing.T) {
 	udpConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
 	require.NoError(t, err)
 	auth := mocks.NewMockAuthenticator(t)
-	auth.EXPECT().Authenticate(mock.Anything, mock.Anything, mock.Anything).Return(true, "bbrv2-user")
+	auth.EXPECT().Authenticate(mock.Anything, mock.Anything, mock.Anything).Return(true, "bbrv3-user")
 	s, err := server.NewServer(&server.Config{
 		TLSConfig:        serverTLSConfig(),
 		Conn:             udpConn,
@@ -324,7 +324,7 @@ func TestClientServerCongestionBraid(t *testing.T) {
 	require.NoError(t, err)
 	defer conn.Close()
 
-	msg := []byte("bbrv2 congestion control works cleanly")
+	msg := []byte("bbrv3 congestion control works cleanly")
 	_, err = conn.Write(msg)
 	require.NoError(t, err)
 	got := make([]byte, len(msg))
