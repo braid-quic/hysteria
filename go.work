@@ -5,5 +5,3 @@ use (
 	./core
 	./extras
 )
-
-replace github.com/apernet/quic-go => ../quic-go
