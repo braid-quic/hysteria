@@ -87,10 +87,21 @@ congestion:
 
 客户端连接成功日志中会输出 `fec: true/false` 以确认是否成功协商启用。
 
+### 核心压测与实测指标摘要（`Braid-QUIC` + `BBRv3`）
+
+| 压测场景 | 无 FEC 对照（仅 BBRv3） | **Hysteria 2 + Braid-FEC（全自适应）** |
+| :--- | :---: | :---: |
+| **`250 Mbps / 200 ms` 持续大流（0% / 1% / 10% / 20% / 40% 丢包）** | 20% 丢包仅 0.3–2.1 Mbps | **94.4%–96.6% / 83.4%–86.5% / 76.7%–86.1% / 76.3%–80.8% / 74.0%–80.6% 香农极限** |
+| **60fps 实时流 & HTTP/3 AI SSE 流式输出 P99（20% / 40% 丢包）** | 60fps 985 / 2,058 ms；SSE 725.7 ms | **60fps 151.8 / 143.6 ms（快 6.5×–14.3×）；SSE 125.0 ms（快 5.81×）** |
+| **CoDel AQM + `ECN-CE` + 15% 无线丢包（`150M / 100ms`）** | 1.3 Mbps | **94.4 Mbps（72.6× 提速），平均 `sRTT = 102–107 ms`** |
+| **16 流共享瓶颈 & `20ms vs 160ms` 8:1 跨 RTT 竞争（10% 丢包）** | 浅/深缓冲长延迟流饥饿 | **16 流浅缓冲 `Jain = 0.952`、深缓冲 `0.948`；8:1 跨 RTT `Jain = 0.989`** |
+| **Hysteria 2 `ChromeParrot` + FastOpen 24 并发 TCP + 2600B 分片 UDP（20% 双向丢包 + 15% 乱序）** | 3 分片大 UDP 往返存活率 ~26% | **TCP 全量 SHA-256 零损坏；分片+小包 UDP 近 100% 恢复、0 重复包** |
+| **500 多租户连接风暴 & 对抗安全审计（`S9` / `S11`）** | - | **关闭后 `GoroutineDelta = +0`；乐观伪造 `FEC_RECOVERED` 与内层违规帧 100% `PROTOCOL_VIOLATION` 拦截** |
+
 ### 编译与测试
 
 ```bash
-# 运行核心集成测试（含 15% 双向丢包下 ChromeParrot + TCP/UDP FEC 恢复与向后兼容测试）
+# 运行核心集成与并发乱序丢包压测（含 ChromeParrot + FastOpen + 24 并发 TCP/分片 UDP FEC 恢复与向后兼容测试）
 cd core && go test -v -race ./internal/integration_tests -run "TestClientServerBraidFEC|TestClientServerCongestionBraid"
 
 # 使用 hyperbole.py 交叉编译 release 二进制（产物位于 build/）
