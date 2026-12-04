@@ -57,7 +57,7 @@
 
 ## Braid-QUIC Encrypted 1-RTT Adaptive FEC & BBRv3（本分支新增特性）
 
-本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密全自适应滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与对齐 **IETF BBRv3** 的 FEC 感知拥塞控制，专门面向高丢包、阵发突发与高延迟链路提升 TCP/UDP 转发吞吐并压低 P99 尾延迟。核心自适应机制会自动区分四类丢包：**线路随机丢包**（全额补偿）、**路由器有限队列与浅缓存拥塞**（向上按 `w_rand²` 权重与独立生效的 `Drain/Down` 低于容量采样上界 `downLossCap` 双重抑制自致丢包，0% 无损队列下自动恢复 3 包快重传）、**运营商 0 ms 队列令牌桶限速器**（通过发包与送达斜率自动识别、锚定整轮字节守恒上限并切换 `1.10×` 温和试探，仅当整轮交付率、存活效率、零超额丢包与低排队四条物理守恒不变量同时满足时自动解锁提速），以及**阵发突发丢包**（通过零分配超额突发方差 `burstExcess` 与单侧 `0.5σ` 置信上界预留抗突发余量，在无损与均匀随机链路上零多余膨胀）。
+本分支（`braid-fec`）集成了 **[Braid-QUIC](https://newfec.github.io/quic-go/)**（[English Whitepaper](https://newfec.github.io/quic-go/en.html)）的 QUIC 1-RTT 加密全自适应滑动窗口前向纠错（GF(2⁸) NEON/AVX2 SIMD + 稀疏 XOR）与对齐 **IETF BBRv3** 的零 Magic Number 第一性原理 FEC 感知拥塞控制，专门面向高丢包、Wi-Fi 高抖动、阵发突发与高延迟链路提升 TCP/UDP 转发吞吐并压低 P99 尾延迟。核心自适应机制会自动区分四类丢包：**线路随机丢包**（全额补偿）、**路由器有限队列与浅缓存拥塞**（通过 `ProbeBW_CRUISE` 隔离的轮次级 `pathJitter` 与 1-RTT 可排空排队阈值 `max((1-0.90)·minRTT, 3·pathJitter + 2G)` 兼顾抗 Wi-Fi 抖动与低排队，并辅以 `w_rand²`、`downLossCap` 与 $3\sigma$ 过量丢包守卫）、**运营商 0 ms 队列令牌桶限速器**（按令牌桶分段守恒律与 $3\sigma$ 跳变检测自动识别、锚定整轮字节守恒上限并切换对称 `1/0.90 ≈ 1.11×` 温和试探），以及**阵发突发丢包**（零分配 `burstExcess` 与单侧 `0.5σ` UCB 置信上界）。
 
 ### 设计要点
 - **零握手指纹变化（兼容 `ChromeParrot` 与主动探测防御）**：客户端与服务端均省略 `0xff0f` 传输参数，不在 Initial ClientHello 或 Server EncryptedExtensions 留下额外指纹；通过 1-RTT 加密 HTTP/3 `/auth` 的可选头 `Hysteria-FEC: 1` 协商并在握手完成后调用 `Conn.ActivateFEC()` 激活，同时兼容 uTLS（`ChromeParrot`）与标准库 `crypto/tls` 的 RFC 8446 密钥导出。
@@ -85,18 +85,18 @@ congestion:
   type: braid
 ```
 
-客户端连接成功日志中会输出 `fec: true/false` 以确认是否成功协商启用。
+客户端连接成功日志中会输出 `fec: true/false` 以确认是否成功协商启用；服务端在连接活跃期间每 3 秒输出一次 `INFO client stats` 实时遥测（`fec`, `rtt`, `minRTT`, `cwndKB`, `txMbps`, `rxMbps`, `sent`, `lost`, `loss`, `fecTx`, `fecRx`, `fecRec`, `retxSaved`）。
 
 ### 核心压测与实测指标摘要（`Braid-QUIC` + `BBRv3`）
 
 | 压测场景 | 无 FEC 对照（仅 BBRv3） | **Hysteria 2 + Braid-FEC（全自适应）** |
 | :--- | :---: | :---: |
-| **`250 Mbps / 200 ms` 6s 持续大流（0% / 1% / 10% / 20% / 40% / 60% 丢包）** | 20% 丢包仅 `1.0–2.1M`；60% 断流 | **`80.0% / 85.4% / 76.5% / 74.3% / 75.5% / 69.8%` 香农极限**（Goodput `200.1 / 211.3 / 172.1 / 148.7 / 113.2 / 69.8M`，60% 香农上限 `100.0M`） |
-| **60fps 实时流 & HTTP/3 AI SSE 流式输出 P99（10% / 20% / 40% 丢包）** | 补偿版无 FEC `752.9 / 985.3 / 2,057.5 ms`；SSE `725.7 ms` | **60fps `239.9 / 151.8 / 143.6 ms`（快 `3.1× / 6.5× / 14.3×`）；SSE `125.0 ms`（快 `5.81×`）** |
-| **CoDel AQM + `ECN-CE` + 15% 无线丢包 & 浅缓冲跨域泛化（`S3` / `S3b`）** | CoDel 无 FEC `1.3–1.5 Mbps` | **CoDel `89.2–94.4 Mbps`（`59×–72.6×` 提速）；`5–18ms × 60–300ms` 浅缓冲稳态 `0.97×–1.14×`（`90.8%–93.5%` 香农）** |
-| **16 流共享瓶颈 & `20ms vs 160ms` 8:1 跨 RTT 竞争（10% 丢包）** | 浅/深缓冲长延迟流饥饿 | **16 流浅缓冲 `Jain = 0.944–0.952`、深缓冲 `0.935–0.948`；8:1 跨 RTT `Jain = 0.690–0.989`** |
-| **Hysteria 2 `ChromeParrot` + FastOpen 24 并发 TCP + 2600B 分片 UDP（20% 双向丢包 + 15% 乱序）** | 3 分片大 UDP 往返存活率 ~26% | **TCP 全量 SHA-256 零损坏；分片+小包 UDP 近 100% 恢复、0 重复包** |
-| **500 多租户连接风暴 & 对抗安全审计（`S9` / `S11`）** | - | **关闭后 `GoroutineDelta = +0`；乐观伪造 `FEC_RECOVERED` 与内层违规帧 100% `PROTOCOL_VIOLATION` 拦截** |
+| **真实端到端 7 场景（`hysteria` 服务端 + `sing-box` 客户端）** | - | WiFi 6ms+抖动 **`149.2M (p95=56ms)`** · 10ms/300M **`259.7M (0.0% 丢包)`** · J2 100ms+25ms 抖动 **`156.2M (p95=162ms)`** · H1 200ms/50ms FIFO **`136.9M`** · H2 20% 双向丢包 **`128.3M`** · J3 150ms+抖动+15% 丢包 **`140.1M`** · P1 2ms 零队列限速器 **`85.5M (稳态 99.8M)`** |
+| **`250 Mbps / 200 ms` 6s 持续大流（0% / 1% / 10% / 20% / 40% / 60% 丢包）** | 20% 丢包仅 `1.0–2.1M`；60% 断流 | **`78.3% / 81.3% / 77.6% / 69.9% / 75.5% / 69.0%` 香农极限**（`LFN-3` 24MB 稳态达 `87.6% / 83.5% / 84.5% / 84.8% / 79.6%`） |
+| **60fps 实时流、满载共存 & HTTP/3 AI SSE P99** | 60fps `863 / 1,987 / 780 ms`；0%+50ms 满载共存 P95 `365.4ms` | **60fps `334.2 / 383.6 / 200.2 ms`（GE4 免重传 `99.7%`）；0%+50ms 满载共存 P95 `150.1ms` / P99 `359.8ms`；SSE P99 `325.3ms`（P50 `100ms`）** |
+| **CoDel AQM + `ECN-CE` + 15% 无线丢包 & 浅缓冲跨域泛化（`S3` / `S3b`）** | CoDel 无 FEC `1.5 Mbps` | **CoDel `90.9 Mbps`（`60.6×` 提速，`sRTT=100ms`）；`5–18ms × 60–300ms` 浅缓冲 `90.4%–96.4%` 香农** |
+| **16 流共享瓶颈、`S2` 后入流 & `20ms vs 160ms` 8:1 跨 RTT 竞争** | 浅/深缓冲长延迟流饥饿 | **`S2` 后入流 `Jain = 0.997`；16 流深缓冲 `Jain = 0.947`；8:1 跨 RTT `Jain = 0.983`** |
+| **500 多租户连接风暴 & 对抗安全审计（`S9` / `S11`）** | - | **关闭后 `GoroutineDelta = +0`；乐观伪造 `FEC_RECOVERED` 与 11 类内层违规帧 100% `PROTOCOL_VIOLATION` 拦截** |
 
 ### 编译与测试
 
