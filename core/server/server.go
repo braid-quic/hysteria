@@ -164,6 +164,57 @@ func newH3sHandler(config *Config, conn *quic.Conn) *h3sHandler {
 	}
 }
 
+func satSub(curr, prev uint64) uint64 {
+	if curr > prev {
+		return curr - prev
+	}
+	return 0
+}
+
+func (h *h3sHandler) logStatsLoop(sel StatsEventLogger, id string, fec bool) {
+	const interval = 3 * time.Second
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	prev := h.conn.ConnectionStats()
+	prevTime := time.Now()
+	ctx := h.conn.Context()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			curr := h.conn.ConnectionStats()
+			elapsed := now.Sub(prevTime)
+			if elapsed <= 0 {
+				elapsed = interval
+			}
+			dSent := satSub(curr.PacketsSent, prev.PacketsSent)
+			dRecv := satSub(curr.PacketsReceived, prev.PacketsReceived)
+			if dSent > 0 || dRecv > 0 {
+				sel.ConnectionStats(h.conn.RemoteAddr(), id, ConnectionStatsEvent{
+					FEC:              fec,
+					MinRTT:           curr.MinRTT,
+					LatestRTT:        curr.LatestRTT,
+					SmoothedRTT:      curr.SmoothedRTT,
+					CongestionWindow: curr.CongestionWindow,
+					Interval:         elapsed,
+					PacketsSent:      dSent,
+					PacketsLost:      satSub(curr.PacketsLost, prev.PacketsLost),
+					PacketsReceived:  dRecv,
+					BytesSent:        satSub(curr.BytesSent, prev.BytesSent),
+					BytesReceived:    satSub(curr.BytesReceived, prev.BytesReceived),
+					FECRepairsSent:   satSub(curr.FECRepairsSent, prev.FECRepairsSent),
+					FECRepairsRecv:   satSub(curr.FECRepairsReceived, prev.FECRepairsReceived),
+					FECRecovered:     satSub(curr.FECRecoveredPackets, prev.FECRecoveredPackets),
+					FECRetxSaved:     satSub(curr.FECRetransmissionsSaved, prev.FECRetransmissionsSaved),
+				})
+			}
+			prev = curr
+			prevTime = now
+		}
+	}
+}
+
 func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost && r.Host == protocol.URLHost && r.URL.Path == protocol.URLPath {
 		h.authMutex.Lock()
@@ -227,6 +278,9 @@ func (h *h3sHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if el := h.config.EventLogger; el != nil {
 				el.Connect(h.conn.RemoteAddr(), id, actualTx)
+				if sel, ok := el.(StatsEventLogger); ok {
+					go h.logStatsLoop(sel, id, h.fecEnabled)
+				}
 			}
 			// Initialize UDP session manager (if UDP is enabled)
 			// We use sync.Once to make sure that only one goroutine is started,

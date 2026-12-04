@@ -249,6 +249,32 @@ type EventLogger interface {
 	UDPError(addr net.Addr, id string, sessionID uint32, err error)
 }
 
+// ConnectionStatsEvent holds live interval and cumulative QUIC/FEC metrics for a client connection.
+type ConnectionStatsEvent struct {
+	FEC              bool
+	MinRTT           time.Duration
+	LatestRTT        time.Duration
+	SmoothedRTT      time.Duration
+	CongestionWindow uint64
+
+	Interval        time.Duration
+	PacketsSent     uint64
+	PacketsLost     uint64
+	PacketsReceived uint64
+	BytesSent       uint64
+	BytesReceived   uint64
+	FECRepairsSent  uint64
+	FECRepairsRecv  uint64
+	FECRecovered    uint64
+	FECRetxSaved    uint64
+}
+
+// StatsEventLogger is an optional interface that EventLogger implementations
+// may satisfy to receive periodic per-connection QUIC/FEC statistics.
+type StatsEventLogger interface {
+	ConnectionStats(addr net.Addr, id string, stats ConnectionStatsEvent)
+}
+
 type HyStream interface {
 	StreamID() quic.StreamID
 	Read(p []byte) (n int, err error)

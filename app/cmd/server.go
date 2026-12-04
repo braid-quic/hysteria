@@ -1852,6 +1852,41 @@ func (l *serverLogger) UDPError(addr net.Addr, id string, sessionID uint32, err 
 	}
 }
 
+func (l *serverLogger) ConnectionStats(addr net.Addr, id string, s server.ConnectionStatsEvent) {
+	secs := s.Interval.Seconds()
+	if secs <= 0 {
+		secs = 1
+	}
+	txMbps := float64(s.BytesSent) * 8 / secs / 1e6
+	rxMbps := float64(s.BytesReceived) * 8 / secs / 1e6
+	var lossPct float64
+	if s.PacketsSent > 0 {
+		lossPct = float64(s.PacketsLost) * 100 / float64(s.PacketsSent)
+	}
+	fields := []zap.Field{
+		zap.String("addr", addr.String()),
+		zap.String("id", id),
+		zap.Bool("fec", s.FEC),
+		zap.String("rtt", s.SmoothedRTT.Round(time.Millisecond).String()),
+		zap.String("minRTT", s.MinRTT.Round(time.Millisecond).String()),
+		zap.Uint64("cwndKB", s.CongestionWindow/1024),
+		zap.String("txMbps", fmt.Sprintf("%.2f", txMbps)),
+		zap.String("rxMbps", fmt.Sprintf("%.2f", rxMbps)),
+		zap.Uint64("sent", s.PacketsSent),
+		zap.Uint64("lost", s.PacketsLost),
+		zap.String("loss", fmt.Sprintf("%.1f%%", lossPct)),
+	}
+	if s.FEC {
+		fields = append(fields,
+			zap.Uint64("fecTx", s.FECRepairsSent),
+			zap.Uint64("fecRx", s.FECRepairsRecv),
+			zap.Uint64("fecRec", s.FECRecovered),
+			zap.Uint64("retxSaved", s.FECRetxSaved),
+		)
+	}
+	logger.Info("client stats", fields...)
+}
+
 type masqHandlerLogWrapper struct {
 	H    http.Handler
 	QUIC bool

@@ -47,4 +47,4 @@ require (
 
 replace github.com/apernet/hysteria/core/v2 => ../core
 
-replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261203051220-c1dca738c386
+replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261204013919-9794d8eecf71
