@@ -23,4 +23,4 @@ require (
 	golang.org/x/text v0.40.0 // indirect
 )
 
-replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261204013919-9794d8eecf71
+replace github.com/apernet/quic-go => github.com/newfec/quic-go v0.65.1-0.20261204045840-b399cf044552
